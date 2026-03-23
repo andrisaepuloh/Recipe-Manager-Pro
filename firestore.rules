@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: brands
+    // Document ID: brandId
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required, size < 100)
+    //   - logo: string (optional, URL)
+    //   - description: string (optional, size < 500)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: suppliers
+    // Document ID: supplierId
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required, size < 100)
+    //   - contact: string (optional, size < 50)
+    //   - email: string (optional, email format)
+    //   - category: string (optional, size < 50)
+    //   - rating: number (optional, 0-5)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: recipes
+    // Document ID: recipeId
+    // Fields:
+    //   - id: string (required)
+    //   - title: string (required, size < 200)
+    //   - description: string (optional, size < 1000)
+    //   - brandId: string (required)
+    //   - ingredients: list (required, items are maps with name, amount, unit)
+    //   - instructions: list (required, items are strings)
+    //   - prepTime: string (optional)
+    //   - cookTime: string (optional)
+    //   - servings: number (optional)
+    //   - imageUrl: string (optional, URL)
+    //   - category: string (optional)
+    //   - sellingPrice: number (optional)
+    //   - hppPercent: number (optional)
+    //   - profitPerPortion: number (optional)
+    //   - hppPerPortion: number (optional)
+    //   - totalIngredientCost: number (optional)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: master_ingredients
+    // Document ID: ingredientId
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required, size < 200)
+    //   - purchaseUnit: string (optional)
+    //   - purchasePrice: number (optional)
+    //   - usageUnit: string (optional)
+    //   - usagePrice: number (optional)
+    //   - conversionRatio: number (optional)
+    //   - yield: number (optional)
+    //   - supplierId: string (optional)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - role: string (required, 'admin' or 'user')
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "andrisaepuloh@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidBrand(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() < 500)) &&
+             (!('logo' in data) || isValidUrl(data.logo)) &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidSupplier(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidRecipe(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.brandId is string &&
+             data.ingredients is list &&
+             data.instructions is list &&
+             (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidMasterIngredient(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             (!('purchasePrice' in data) || data.purchasePrice is number) &&
+             (!('usagePrice' in data) || data.usagePrice is number) &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'user'] &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() < 1000)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20)) &&
+             (!('address' in data) || (data.address is string && data.address.size() < 500)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || isValidUrl(data.photoURL));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /brands/{brandId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidBrand(request.resource.data);
+      allow update: if isDocOwner() && isValidBrand(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidSupplier(request.resource.data);
+      allow update: if isDocOwner() && isValidSupplier(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidRecipe(request.resource.data);
+      allow update: if isDocOwner() && isValidRecipe(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /master_ingredients/{ingredientId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidMasterIngredient(request.resource.data);
+      allow update: if isDocOwner() && isValidMasterIngredient(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+  }
+}

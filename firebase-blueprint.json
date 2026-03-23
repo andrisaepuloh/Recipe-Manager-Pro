@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "Brand": {
+      "title": "Brand",
+      "description": "Culinary brand or concept",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "logo": { "type": "string" },
+        "description": { "type": "string" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["name", "uid"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Ingredient supplier",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "contact": { "type": "string" },
+        "email": { "type": "string" },
+        "category": { "type": "string" },
+        "rating": { "type": "number" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["name", "uid"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Culinary recipe with cost analysis",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "brandId": { "type": "string" },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "amount": { "type": "string" },
+              "unit": { "type": "string" }
+            }
+          }
+        },
+        "instructions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "prepTime": { "type": "string" },
+        "cookTime": { "type": "string" },
+        "servings": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "sellingPrice": { "type": "number" },
+        "hppPercent": { "type": "number" },
+        "profitPerPortion": { "type": "number" },
+        "hppPerPortion": { "type": "number" },
+        "totalIngredientCost": { "type": "number" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["title", "brandId", "uid"]
+    },
+    "MasterIngredient": {
+      "title": "MasterIngredient",
+      "description": "Master list of ingredients with pricing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "purchaseUnit": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "usageUnit": { "type": "string" },
+        "usagePrice": { "type": "number" },
+        "conversionRatio": { "type": "number" },
+        "yield": { "type": "number" },
+        "supplierId": { "type": "string" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["name", "uid"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "role": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/brands/{brandId}": {
+      "schema": "Brand",
+      "description": "Collection of brands"
+    },
+    "/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Collection of suppliers"
+    },
+    "/recipes/{recipeId}": {
+      "schema": "Recipe",
+      "description": "Collection of recipes"
+    },
+    "/master_ingredients/{ingredientId}": {
+      "schema": "MasterIngredient",
+      "description": "Collection of master ingredients"
+    }
+  }
+}
